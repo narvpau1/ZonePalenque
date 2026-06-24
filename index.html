@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZONE Palenque - Prototipo Optimizado</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <style>
+        :root {
+            --bg-color: #F6F5F2; 
+            --primary-dark: #1E3F20; 
+            --primary-light: #4A7A56; 
+            --accent-gold: #D4AF37; 
+            --card-bg: #FFFFFF;
+            --text-main: #2C3E2D;
+            --status-green: #2ecc71;
+            --status-yellow: #f1c40f;
+            --status-red: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 80px; 
+        }
+
+        .app-header {
+            background-color: var(--primary-dark);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .brand-area h1 { font-size: 20px; font-weight: 700; }
+        .brand-area p { font-size: 11px; opacity: 0.7; }
+        .widgets-area { display: flex; gap: 10px; align-items: center; }
+        .weather-widget { background: rgba(255, 255, 255, 0.15); padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 500; text-align: right; }
+        .time-widget { font-size: 12px; background: rgba(0, 0, 0, 0.2); padding: 6px 12px; border-radius: 20px; color: #FFF; font-weight: bold; }
+
+        .screen-container {
+            max-width: 600px;
+            width: 100%;
+            margin: 20px auto;
+            padding: 0 15px;
+            flex-grow: 1;
+        }
+
+        .app-screen {
+            display: none;
+        }
+        .app-screen.active {
+            display: block;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+            border: 1px solid rgba(0,0,0,0.02);
+        }
+
+        .card-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--primary-light);
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+
+        .jungle-frame {
+            background-color: var(--primary-dark);
+            padding: 12px;
+            border-radius: 24px;
+            border: 3px solid var(--accent-gold);
+            box-shadow: 0 8px 24px rgba(30, 63, 32, 0.3);
+            margin-bottom: 20px;
+        }
+
+        #map-container {
+            width: 100%;
+            height: 400px;
+            border-radius: 16px;
+            z-index: 1;
+        }
+
+        .status-strip {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #FAFAFA;
+            padding: 12px;
+            border-radius: 14px;
+            border-left: 5px solid var(--status-yellow);
+            margin-bottom: 15px;
+        }
+
+        .route-item {
+            background: #FAFAFA;
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .route-info h4 { font-size: 14px; margin-bottom: 2px; }
+        .route-info p { font-size: 11px; color: #7A8B7B; }
+
+        .user-profile-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .animal-avatar {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 3px solid var(--primary-dark);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            background-color: #E2E8F0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+        }
+        
+        .progress-wrapper {
+            position: relative;
+            margin: 20px 0 25px 0;
+            padding-bottom: 20px;
+        }
+        .progress-bar-container {
+            background: #EFEFEF;
+            border-radius: 10px;
+            height: 14px;
+            width: 100%;
+            position: relative;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, var(--primary-light), var(--status-green));
+            height: 100%;
+            width: 0%; 
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        .progress-dot {
+            position: absolute;
+            top: -3px;
+            width: 20px;
+            height: 20px;
+            background-color: #FFF;
+            border: 3px solid #DDD;
+            border-radius: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+        .progress-dot.passed {
+            border-color: var(--status-green);
+            background-color: var(--primary-dark);
+        }
+        .dot-label {
+            position: absolute;
+            top: 24px;
+            font-size: 10px;
+            color: #555;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .badges-section-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #666;
+            margin: 15px 0 5px 0;
+            letter-spacing: 0.5px;
+        }
+        .badges-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #FAFAFA;
+            padding: 12px;
+            border-radius: 14px;
+            border: 1px dashed #E0E0E0;
+        }
+        .badge-card {
+            width: calc(33.33% - 7px);
+            background: #FFFFFF;
+            padding: 12px 5px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid #EFEFEF;
+        }
+        .badge-card.locked {
+            opacity: 0.35;
+            background: #F5F5F5;
+        }
+        .badge-icon { font-size: 24px; margin-bottom: 4px; }
+        .badge-name { font-size: 10px; text-align: center; font-weight: 600; color: var(--primary-dark); }
+
+        .coupon-box {
+            display: none; 
+            background: linear-gradient(135deg, #1E3F20, #2A542D);
+            color: white;
+            padding: 15px;
+            border-radius: 14px;
+            margin-top: 15px;
+            text-align: center;
+            border: 2px dashed var(--accent-gold);
+        }
+        .coupon-code {
+            display: inline-block;
+            background: white;
+            color: var(--primary-dark);
+            padding: 4px 12px;
+            font-weight: bold;
+            border-radius: 6px;
+            margin-top: 5px;
+            font-size: 12px;
+        }
+
+        /* MODAL OPTIMIZADO */
+        .info-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 460px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 10001;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .modal-body { padding: 25px; }
+        .modal-body h2 { font-size: 18px; color: var(--primary-dark); margin-bottom: 6px; font-weight: 700; }
+        .modal-status { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: bold; margin-bottom: 15px; }
+        
+        /* Contenedores de información técnica extendida */
+        .info-block {
+            margin-bottom: 12px;
+            background: #F9FAFB;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border-left: 3px solid var(--primary-light);
+        }
+        .info-block-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #555;
+            margin-bottom: 3px;
+            letter-spacing: 0.5px;
+        }
+        .info-block-content {
+            font-size: 12px;
+            color: #333;
+            line-height: 1.4;
+        }
+
+        .action-btn { width: 100%; background: var(--primary-dark); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #FFFFFF;
+            height: 65px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.05);
+            z-index: 5000;
+            border-top: 1px solid #EFEFEF;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #8A9A8B;
+            background: none;
+            border: none;
+            width: 33.33%;
+            height: 100%;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .nav-item.active { color: var(--primary-dark); }
+        .nav-icon { font-size: 20px; margin-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <div class="brand-area">
+            <h1>ZONE Palenque</h1>
+            <p>Distribución Inteligente y Sustentable</p>
+        </div>
+        <div class="widgets-area">
+            <div class="weather-widget" id="txt-clima">⛅ 28°C</div>
+            <div class="time-widget" id="txt-hora">00:00:00</div>
+        </div>
+    </header>
+
+    <main class="screen-container">
+
+        <!-- MAPA -->
+        <div id="screen-mapa" class="app-screen active">
+            <div class="status-strip">
+                <div>
+                    <h3 style="font-size: 14px; font-weight: 600;">Monitoreo Territorial INAH</h3>
+                    <p style="font-size: 11px; color: #666;">Selecciona un punto en el mapa para validar</p>
+                </div>
+                <span style="background-color: var(--status-yellow); color: #232b23; padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;">CONTROLADO</span>
+            </div>
+            <div class="jungle-frame">
+                <div id="map-container"></div>
+            </div>
+        </div>
+
+        <!-- RUTAS -->
+        <div id="screen-rutas" class="app-screen">
+            <div class="card">
+                <div class="card-title">Rutas de Mitigación Activas</div>
+                <p style="font-size: 12px; color: #666; margin-bottom: 15px;">Completa 3 rutas alternas para desbloquear tus hitos de recompensa:</p>
+                <div class="route-list" id="lista-rutas-dinamica"></div>
+            </div>
+        </div>
+
+        <!-- PERFIL -->
+        <div id="screen-perfil" class="app-screen">
+            <div class="card">
+                <div class="card-title">Pasaporte Virtual Asignado</div>
+                <div class="user-profile-header">
+                    <div class="animal-avatar">🐆</div>
+                    <div>
+                        <h3 style="font-size: 15px; font-weight: 600;">Jaguar Balam #3842</h3>
+                        <p style="font-size: 11px; color: #7A8B7B; font-weight: bold;">Guardián de la Selva Maya</p>
+                    </div>
+                </div>
+                
+                <p style="font-size: 12px; font-weight: 600; display: flex; justify-content: space-between;">
+                    <span>Tu Impacto Positivo</span>
+                    <span id="lbl-progreso">0 XP (0% del Pasaporte)</span>
+                </p>
+                
+                <div class="progress-wrapper">
+                    <div class="progress-bar-container">
+                        <div class="progress-fill" id="bar-progreso"></div>
+                    </div>
+                    <div class="progress-dot" style="left: 40%;" id="dot-eco"></div>
+                    <div class="dot-label" style="left: 40%;">40XP (3 Rutas)</div>
+                    
+                    <div class="progress-dot" style="left: 80%;" id="dot-maya"></div>
+                    <div class="dot-label" style="left: 80%;">80XP (6 Rutas)</div>
+                </div>
+                <p style="font-size: 11px; color: #777;" id="lbl-mensaje-progreso">Cada ruta marcada te otorga 15 XP. ¡Completa 3 para el primer hito!</p>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Tus Logros de Conservación</div>
+                
+                <div class="badges-section-title">✨ Desbloqueadas</div>
+                <div class="badges-grid" id="grid-desbloqueadas">
+                    <div class="badge-card" id="medal-guardian">
+                        <span class="badge-icon">🏅</span>
+                        <span class="badge-name">Guardián Local</span>
+                    </div>
+                </div>
+                
+                <div class="badges-section-title">🔒 Por Desbloquear</div>
+                <div class="badges-grid" id="grid-bloqueadas">
+                    <div class="badge-card locked" id="medal-ecoviajero">
+                        <span class="badge-icon">🌿</span>
+                        <span class="badge-name">Eco-Viajero</span>
+                    </div>
+                    <div class="badge-card locked" id="medal-pozas">
+                        <span class="badge-icon">🌊</span>
+                        <span class="badge-name">Explorador de Pozas</span>
+                    </div>
+                    <div class="badge-card locked" id="medal-rutamaya">
+                        <span class="badge-icon">🌴</span>
+                        <span class="badge-name">Ruta Maya</span>
+                    </div>
+                    <div class="badge-card locked" id="medal-lacandon">
+                        <span class="badge-icon">🏹</span>
+                        <span class="badge-name">Aliado Lacandón</span>
+                    </div>
+                    <div class="badge-card locked" id="medal-pozol">
+                        <span class="badge-icon">🥤</span>
+                        <span class="badge-name">Héroe del Pozol</span>
+                    </div>
+                </div>
+
+                <div class="coupon-box" id="coupon">
+                    <h4 style="font-size: 14px; margin-bottom: 4px; font-weight: 600;">🎉 ¡Premio Recibido!</h4>
+                    <p style="font-size: 11px; opacity: 0.9;" id="coupon-text">Cupón</p>
+                    <div class="coupon-code" id="coupon-code-val">ZONE-CODE</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL CON INFORMACIÓN AMPLIADA -->
+    <div class="info-modal" id="modal-info">
+        <div class="modal-content">
+            <button class="modal-close" onclick="cerrarModal()">✕</button>
+            <div class="modal-body">
+                <h2 id="modal-titulo">Destino</h2>
+                <div class="modal-status" id="modal-semaforo">Estado</div>
+                
+                <div class="info-block">
+                    <div class="info-block-title">📍 Contexto Territorial</div>
+                    <div class="info-block-content" id="block-contexto">Cargando...</div>
+                </div>
+
+                <div class="info-block">
+                    <div class="info-block-title">⚡ Estrategia ZONE</div>
+                    <div class="info-block-content" id="block-estrategia">Cargando...</div>
+                </div>
+
+                <div class="info-block">
+                    <div class="info-block-title">📊 Indicador de Sustentabilidad</div>
+                    <div class="info-block-content" id="block-indicador">Cargando...</div>
+                </div>
+
+                <button class="action-btn" id="btn-tomar-ruta" onclick="seleccionarRuta()">✔ Confirmar Visita</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="cambiarPantalla('screen-mapa', this)">
+            <span class="nav-icon">🗺️</span>
+            <span>Mapa</span>
+        </button>
+        <button class="nav-item" onclick="cambiarPantalla('screen-rutas', this)">
+            <span class="nav-icon">🌿</span>
+            <span>Rutas alternas</span>
+        </button>
+        <button class="nav-item" onclick="cambiarPantalla('screen-perfil', this)">
+            <span class="nav-icon">👤</span>
+            <span>Mi perfil</span>
+        </button>
+    </nav>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        // BASE DE DATOS EXTENDIDA CON INFORMACIÓN TÉCNICA E INDICADORES
+        const datosUbicaciones = {
+            1: { 
+                nombre: "Zona Arqueológica de Palenque", 
+                estado: "🚨 SATURADO", 
+                color: "#e74c3c", 
+                contexto: "Supera el límite óptimo de la capacidad de carga diaria en los senderos principales del templo de las Inscripciones, comprometiendo la conservación de los vestigios arquitectónicos.",
+                estrategia: "Actúa como polo emisor primario. El algoritmo restringe los incentivos aquí para congelar la afluencia y mitigar la erosión del suelo arqueológico.",
+                indicador: "Afluencia actual: 145% de la carga permitida por el INAH. Alta presión ambiental."
+            },
+            2: { 
+                nombre: "Sendero Eco-Turístico Motiepa", 
+                estado: "🌿 RECOMENDADO", 
+                color: "#2ecc71", 
+                contexto: "Sendero de baja intensidad que atraviesa ecosistemas de selva alta perennifolia recuperada. Cuenta con cascadas menores y estructuras arqueológicas integradas al entorno biótico.",
+                estrategia: "Ruta de dispersión inmediata de la Zona Arqueológica. Absorbe flujos masivos convirtiéndolos en senderismo interpretativo guiado.",
+                indicador: "Capacidad disponible: 78%. Huella de carbono neutralizada mediante reforestación comunitaria activa."
+            },
+            3: { 
+                nombre: "Cascadas de Roberto Barrios", 
+                estado: "🌊 RECOMENDADO", 
+                color: "#2ecc71", 
+                contexto: "Complejo de albercas naturales escalonadas gestionadas bajo el esquema de ejido autónomo. Es un modelo exitoso de turismo de base comunitaria con baja infraestructura invasiva.",
+                estrategia: "Descentralización regional a mediano radio. Promueve la derrama económica equitativa directa hacia las familias locales fuera del circuito corporativo tradicional.",
+                indicador: "Retención del ingreso: 92% se queda en la cooperativa ejidal. Calidad del agua monitoreada bimestralmente."
+            },
+            4: { 
+                nombre: "Eco-Parque Aluxes", 
+                estado: "🦜 OPTIMO", 
+                color: "#2ecc71", 
+                contexto: "Unidad de Manejo Ambiental (UMA) especializada en el rescate, rehabilitación y posterior liberación de fauna nativa neotropical como la guacamaya roja y el jaguar.",
+                estrategia: "Fomento de la educación ambiental activa y el turismo científico. Vincula la experiencia del visitante con fondos directos para proyectos de conservación silvestre.",
+                indicador: "Tasa de éxito: Más de 100 ejemplares de guacamaya roja reintroducidos con éxito a la Selva Lacandona."
+            },
+            5: { 
+                nombre: "Mercado de Artesanías (Centro)", 
+                estado: "🏪 BAJA AFLUENCIA", 
+                color: "#2ecc71", 
+                contexto: "Zoco de comercialización directa de productos identitarios regionales (textiles, ámbar, cerámica y tallados en madera de cedro), sin intermediación de cadenas comerciales.",
+                estrategia: "Inyección económica directa al sector artesanal urbano. ZONE premia las compras aquí para revalorizar el patrimonio cultural vivo.",
+                indicador: "Comercio justo: 100% de los locales pertenecen a artesanos originarios registrados de la región Chol y Tzeltal."
+            },
+            6: { 
+                nombre: "Terminal de Autobuses ADO", 
+                estado: "🚌 CONECTADO", 
+                color: "#4A7A56", 
+                contexto: "Principal nodo intermodal de transporte terrestre. Es la primera ventana física de arribo de turistas nacionales e internacionales al municipio de Palenque.",
+                estrategia: "Punto de captura de datos inicial y filtrado de flujos. Los tótems ZONE sincronizan los pasaportes virtuales desde el momento del desembarque.",
+                indicador: "Eficiencia de flujo: Capacidad de distribuir al 40% de los viajeros hacia transportes alternos colectivos eficientes."
+            },
+            7: { 
+                nombre: "Parque Central de Palenque", 
+                estado: "🌳 ESPACIO ABIERTO", 
+                color: "#2ecc71", 
+                contexto: "Espacio público de integración social que articula la vida cívica local con la turística. Área de preservación de tradiciones gastronómicas urbanas.",
+                estrategia: "Regulador de flujos nocturnos y de esparcimiento pasivo. Promueve el consumo en micronegocios locales de alimentos tradicionales como el pozol y los dulces de la región.",
+                indicador: "Impacto social: Fomento de la cohesión comunitaria y reducción del aislamiento de espacios turísticos segregados."
+            },
+            8: { 
+                nombre: "Zona Hotelera La Cañada", 
+                estado: "🏨 ECO-SITIO", 
+                color: "#4A7A56", 
+                contexto: "Distrito urbano arbolado diseñado bajo criterios de bajo impacto visual y respeto a los árboles monumentales preexistentes, funcionando como un corredor ecológico interno.",
+                estrategia: "Modelo de hotelería de baja densidad urbana. ZONE georreferencia caminatas peatonales para mitigar el uso de vehículos motorizados en trayectos cortos.",
+                indicador: "Sustentabilidad urbana: 85% de los comercios locales utilizan sistemas de gestión de residuos sólidos segregados."
+            },
+            9: { 
+                nombre: "Plaza de los Artesanos", 
+                estado: "🛍️ COOPERATIVA LOCAL", 
+                color: "#2ecc71", 
+                contexto: "Espacio cooperativo de productores indígenas reubicados estratégicamente para evitar el ambulantaje y dignificar la venta de textiles con iconografía tradicional.",
+                estrategia: "Mitigación del comercio informal invasivo. Centraliza la oferta artesanal en un entorno regulado que garantiza precios justos y fomento del diseño textil autónomo.",
+                indicador: "Equidad de género: 75% del espacio es operado y administrado de forma directa por mujeres artesanas de comunidades rurales."
+            },
+            10: { 
+                nombre: "Cascada Mishol-Há", 
+                estado: "💧 MODERADO", 
+                color: "#f1c40f", 
+                contexto: "Área de Protección de Flora y Fauna de administración ejidal integrada por una imponente caída de agua de 30 metros de altura rodeada de una caverna natural transitable.",
+                estrategia: "Punto intermedio de dispersión turística en la carretera federal. Ayuda a regular el tránsito de excursiones largas al segmentar las paradas técnicas.",
+                indicador: "Gestión ambiental: Tratamiento de aguas residuales in situ mediante sistemas de humedales artificiales ecológicos."
+            }
+        };
+
+        const cafesLocalesAutenticos = ["Café Jade", "Café Ajau"];
+        let idSeleccionadoActual = null;
+        let puntosExperiencia = 0; 
+        let map = null;
+
+        window.cambiarPantalla = function(screenId, botonActivo) {
+            document.querySelectorAll('.app-screen').forEach(s => s.style.display = 'none');
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            
+            document.getElementById(screenId).style.display = 'block';
+            botonActivo.classList.add('active');
+            
+            if(screenId === 'screen-mapa' && map) {
+                setTimeout(() => { map.invalidateSize(); }, 50); 
+            }
+        };
+
+        window.abrirInformacionDestino = function(id) {
+            idSeleccionadoActual = id;
+            const item = datosUbicaciones[id];
+            
+            document.getElementById('modal-titulo').innerText = item.nombre;
+            document.getElementById('block-contexto').innerText = item.contexto;
+            document.getElementById('block-estrategia').innerText = item.estrategia;
+            document.getElementById('block-indicador').innerText = item.indicador;
+            
+            const semaforo = document.getElementById('modal-semaforo');
+            semaforo.innerText = item.estado;
+            semaforo.style.backgroundColor = item.color;
+            semaforo.style.color = (item.color === "#f1c40f") ? "#222" : "white";
+
+            document.getElementById('btn-tomar-ruta').style.display = (id === 1) ? 'none' : 'block';
+            document.getElementById('modal-info').style.display = 'flex'; 
+        };
+
+        window.cerrarModal = function() {
+            document.getElementById('modal-info').style.display = 'none'; 
+        };
+
+        window.seleccionarRuta = function() {
+            const item = datosUbicaciones[idSeleccionadoActual];
+            cerrarModal();
+            alert(`✔ ¡Ruta Validada!: "${item.nombre}". Sumas +15 XP.`);
+            
+            let expPrevia = puntosExperiencia;
+            puntosExperiencia += 15;
+            if(puntosExperiencia > 100) puntosExperiencia = 100;
+            
+            document.getElementById('bar-progreso').style.width = `${puntosExperiencia}%`;
+            document.getElementById('lbl-progreso').innerText = `${puntosExperiencia} XP (${puntosExperiencia}% del Pasaporte)`;
+            
+            if (idSeleccionadoActual == 3) moverMedalla('medal-pozas');
+            if (idSeleccionadoActual == 7) moverMedalla('medal-pozol');
+            
+            if (expPrevia < 40 && puntosExperiencia >= 40) {
+                document.getElementById('dot-eco').classList.add('passed');
+                moverMedalla('medal-ecoviajero');
+                entregarPremio("Eco-Viajero");
+            }
+            
+            if (expPrevia < 80 && puntosExperiencia >= 80) {
+                document.getElementById('dot-maya').classList.add('passed');
+                moverMedalla('medal-rutamaya');
+                moverMedalla('medal-lacandon');
+                entregarPremio("Ruta Maya");
+                document.getElementById('lbl-mensaje-progreso').innerText = '¡Felicidades, Pasaporte de Conservación completo!';
+            }
+        };
+
+        function moverMedalla(idMedalla) {
+            const medalla = document.getElementById(idMedalla);
+            if(medalla && medalla.classList.contains('locked')) {
+                medalla.classList.remove('locked');
+                document.getElementById('grid-desbloqueadas').appendChild(medalla);
+            }
+        }
+
+        function entregarPremio(nombreHito) {
+            const cafeSorteado = cafesLocalesAutenticos[Math.floor(Math.random() * cafesLocalesAutenticos.length)];
+            const codigo = `ZONE-${nombreHito.toUpperCase().replace("-","")}-${Math.floor(100 + Math.random()*900)}`;
+            
+            document.getElementById('coupon-text').innerHTML = `🎁 ¡Hito <b>${nombreHito}</b> alcanzado! Canjea un 15% de descuento directo en <b>${cafeSorteado}</b>.`;
+            document.getElementById('coupon-code-val').innerText = codigo;
+            document.getElementById('coupon').style.display = "block";
+        }
+
+        function cargarListaRutas() {
+            const lista = document.getElementById('lista-rutas-dinamica');
+            lista.innerHTML = "";
+            Object.keys(datosUbicaciones).forEach(id => {
+                if (id == 1) return; 
+                const item = datosUbicaciones[id];
+                const div = document.createElement('div');
+                div.className = "route-item";
+                div.style.borderLeftColor = item.color;
+                div.innerHTML = `
+                    <div class="route-info">
+                        <h4>${item.nombre}</h4>
+                        <p>${item.estado}</p>
+                    </div>
+                    <button style="background:var(--primary-light); color:white; border:none; padding:6px 12px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="abrirInformacionDestino(${id})">Ver Info</button>
+                `;
+                lista.appendChild(div);
+            });
+        }
+
+        function inicializarMapa() {
+            const centroPalenque = [17.5085, -91.9840]; 
+            map = L.map('map-container').setView(centroPalenque, 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+            const ubicaciones = [
+                { id: 1, coord: [17.4842, -92.0461] }, 
+                { id: 2, coord: [17.4860, -92.0420] }, 
+                { id: 3, coord: [17.3015, -92.1030] }, 
+                { id: 4, coord: [17.5144, -92.0150] }, 
+                { id: 5, coord: [17.5090, -91.9818] }, 
+                { id: 6, coord: [17.5068, -91.9875] }, 
+                { id: 7, coord: [17.5094, -91.9815] }, 
+                { id: 8, coord: [17.5110, -91.9895] }, 
+                { id: 9, coord: [17.5065, -91.9882] }, 
+                { id: 10, coord: [17.3895, -91.9980] } 
+            ];
+
+            ubicaciones.forEach(loc => {
+                const infoLocal = datosUbicaciones[loc.id];
+                const marker = L.marker(loc.coord).addTo(map);
+                
+                marker.bindPopup(`
+                    <div style="font-family:sans-serif; text-align:center; min-width:140px; padding:5px 0;">
+                        <b style="color:var(--primary-dark); font-size:12px; display:block; margin-bottom:2px;">${infoLocal.nombre}</b>
+                        <span style="color:${infoLocal.color}; font-size:10px; font-weight:bold; display:block; margin-bottom:6px;">${infoLocal.estado}</span>
+                        <button style="background:#1E3F20; color:white; border:none; padding:5px 10px; border-radius:5px; font-size:10px; cursor:pointer; font-weight:bold; width:100%;" onclick="abrirInformacionDestino(${loc.id})">Desplegar Info</button>
+                    </div>
+                `);
+            });
+
+            cargarListaRutas();
+        }
+
+        setInterval(() => {
+            const ahora = new Date();
+            document.getElementById('txt-hora').innerText = ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        }, 1000);
+
+        window.onload = inicializarMapa;
+    </script>
+</body>
+</html>
